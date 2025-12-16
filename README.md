@@ -32,6 +32,9 @@ The focus will be on the frontend (yellow) and the backend (blue) parts of the a
 
 ![High-level overview of the project structure.](./docs/images/project-structure.png)
 
+### Prefer a scripted stack?
+If you would rather demo these flows with JavaScript on both tiers, check out [`scripted-demo/`](scripted-demo/README.md). It contains an Express backend + React (Vite) frontend that mirrors the `/paymentMethods`, `/payments`, `/payments/details`, tokenization, preauthorisation, and webhook requirements from this workshop.
+
 ### Project Structure
 
 The project structure follows a Model-View-Controller (MVC) structure. You can skip this if you're familiar with this.

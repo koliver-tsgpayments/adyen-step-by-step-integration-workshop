@@ -214,6 +214,10 @@ public class ApiController {
     @PostMapping("/api/payments/details")
     public ResponseEntity<PaymentDetailsResponse> paymentsDetails(@RequestBody PaymentDetailsRequest detailsRequest) throws IOException, ApiException
     {
+        if (detailsRequest == null || detailsRequest.getDetails() == null) {
+            log.warn("PaymentDetailsRequest missing details {}", detailsRequest);
+            return ResponseEntity.badRequest().build();
+        }
         log.info("PaymentDetailsRequest {}", detailsRequest);
         var response = paymentsApi.paymentsDetails(detailsRequest);
         log.info("PaymentDetailsResponse {}", response);
@@ -386,7 +390,48 @@ public class ApiController {
     @GetMapping("/handleShopperRedirect")
     public RedirectView redirect(@RequestParam(required = false) String payload, @RequestParam(required = false) String redirectResult) throws IOException, ApiException {
 
-        return null;
+        var detailsRequest = new PaymentDetailsRequest();
+        var completionDetails = new PaymentCompletionDetails();
+
+        if (redirectResult != null && !redirectResult.isEmpty()) {
+            completionDetails.redirectResult(redirectResult);
+        } else if (payload != null && !payload.isEmpty()) {
+            completionDetails.payload(payload);
+        } else {
+            log.warn("Redirect received without redirectResult or payload");
+            return new RedirectView("/result/error?reason=missingRedirectData");
+        }
+
+        detailsRequest.setDetails(completionDetails);
+        log.info("PaymentDetailsRequest {}", detailsRequest);
+
+        var paymentsDetailsResponse = paymentsApi.paymentsDetails(detailsRequest);
+        log.info("PaymentsDetailsResponse {}", paymentsDetailsResponse);
+
+        var redirectPath = "/result/";
+        var resultCode = paymentsDetailsResponse.getResultCode();
+
+        if (resultCode != null) {
+            switch (resultCode) {
+                case AUTHORISED:
+                    redirectPath += "success";
+                    break;
+                case PENDING:
+                case RECEIVED:
+                    redirectPath += "pending";
+                    break;
+                case REFUSED:
+                    redirectPath += "failed";
+                    break;
+                default:
+                    redirectPath += "error";
+                    break;
+            }
+        } else {
+            redirectPath += "error";
+        }
+
+        return new RedirectView(redirectPath + "?reason=" + (resultCode != null ? resultCode : "UNKNOWN"));
     }
 
     @SuppressWarnings("unchecked")

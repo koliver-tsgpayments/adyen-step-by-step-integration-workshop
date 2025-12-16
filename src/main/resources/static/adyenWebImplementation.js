@@ -73,20 +73,38 @@ async function startCheckout() {
             onAdditionalDetails: async (state, component, actions) => {
                 console.info("onAdditionalDetails", state, component);
                 try {
-                    const { resultCode } = await fetch("/api/payments/details", {
+                    const stateData = state?.data || {};
+                    const rawDetails = stateData.details ? { ...stateData.details } : { ...stateData };
+                    if (!stateData.details) {
+                        delete rawDetails.paymentData;
+                    }
+                    const detailsPayload = {
+                        details: rawDetails,
+                    };
+                    if (stateData.paymentData) {
+                        detailsPayload.paymentData = stateData.paymentData;
+                    }
+
+                    const { action, resultCode, order } = await fetch("/api/payments/details", {
                         method: "POST",
-                        body: state.data ? JSON.stringify(state.data) : "",
+                        body: JSON.stringify(detailsPayload),
                         headers: {
                             "Content-Type": "application/json",
                         }
                     }).then(response => response.json());
 
+                    if (action) {
+                        actions.resolve({ action, order });
+                        return;
+                    }
+
                     if (!resultCode) {
                         console.warn("reject");
                         actions.reject();
+                        return;
                     }
 
-                    actions.resolve({ resultCode });
+                    actions.resolve({ resultCode, order });
                 } catch (error) {
                     console.error(error);
                     actions.reject();
